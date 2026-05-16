@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VokabelMeister 📚</title>
+
+<!-- PWA Meta Tags -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#6c63ff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vokabeln">
+<meta name="application-name" content="VokabelMeister">
+<meta name="description" content="Vokabeln lernen mit Excel-Listen">
+
+<!-- Apple Touch Icons -->
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152.png">
+<link rel="apple-touch-icon" sizes="167x167" href="icons/icon-167.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+
+<!-- Favicon -->
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#08090f;--surface:#0f1119;--card:#161824;--card2:#1c1f30;
+  --border:#252840;--border2:#2f3350;
+  --accent:#6c63ff;--accent2:#a78bfa;--accent3:#c4b5fd;
+  --gold:#f0b429;--gold2:#fcd34d;
+  --green:#34d399;--red:#f87171;--pink:#f472b6;--cyan:#22d3ee;
+  --white:#f0f0ff;--muted:#6b7099;--muted2:#8890b8;
+  --font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;--display:'Syne',sans-serif;
+  --r:14px;--r2:20px;--r3:28px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);font-family:var(--font);color:var(--white);min-height:100vh;
+  background-image:
+    radial-gradient(ellipse 60% 40% at 20% 0%,rgba(108,99,255,.07) 0%,transparent 70%),
+    radial-gradient(ellipse 50% 50% at 80% 100%,rgba(167,139,250,.05) 0%,transparent 70%);}
+
+/* ── SCREENS ── */
+.screen{display:none;min-height:100vh;padding:20px;}
+.screen.active{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:40px;}
+#learn-screen.active{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:12px;}
+
+/* ── TOAST ── */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(120px);
+  background:var(--card2);border:1px solid var(--border2);border-radius:var(--r);
+  padding:10px 20px;font-size:.87rem;color:var(--white);z-index:9999;
+  transition:transform .35s cubic-bezier(.34,1.3,.64,1);white-space:nowrap;}
+#toast.show{transform:translateX(-50%) translateY(0);}
+
+/* ── INSTALL BANNER ── */
+#install-banner{display:none;position:fixed;bottom:0;left:0;right:0;z-index:8888;
+  background:linear-gradient(135deg,var(--card2),var(--card));
+  border-top:2px solid var(--accent);padding:14px 20px;
+  flex-direction:row;align-items:center;gap:12px;box-shadow:0 -8px 30px rgba(108,99,255,.2);}
+#install-banner.show{display:flex;}
+.install-icon{font-size:1.8rem;flex-shrink:0;}
+.install-text{flex:1;}
+.install-text strong{font-family:var(--display);font-size:.95rem;display:block;margin-bottom:2px;}
+.install-text span{font-size:.78rem;color:var(--muted2);}
+.btn-install{padding:9px 18px;background:linear-gradient(135deg,var(--accent),#8b5cf6);
+  border:none;border-radius:var(--r);color:#fff;font-family:var(--display);
+  font-size:.85rem;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;}
+.btn-install-close{padding:6px 10px;background:transparent;border:none;
+  color:var(--muted);font-size:1.1rem;cursor:pointer;flex-shrink:0;}
+
+/* ── STEP HEADER ── */
+.step-header{width:100%;max-width:720px;margin-bottom:24px;}
+.step-indicator{display:flex;align-items:center;gap:6px;margin-bottom:16px;flex-wrap:wrap;}
+.step-dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;
+  color:var(--muted);transition:all .3s;flex-shrink:0;}
+.step-dot.done{background:var(--accent);border-color:var(--accent);color:#fff;}
+.step-dot.active{background:rgba(108,99,255,.2);border-color:var(--accent);color:var(--accent3);}
+.step-line{flex:1;height:2px;background:var(--border);border-radius:1px;min-width:20px;}
+.step-line.done{background:var(--accent);}
+.step-title{font-family:var(--display);font-size:clamp(1.4rem,5vw,2rem);font-weight:800;
+  background:linear-gradient(135deg,var(--accent3),var(--accent),var(--cyan));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1.2;}
+.step-sub{font-size:.88rem;color:var(--muted2);margin-top:5px;}
+
+/* ══════════════════════════════════════
+   STEP 1 — UPLOAD
+══════════════════════════════════════ */
+.upload-wrap{width:100%;max-width:720px;display:flex;flex-direction:column;gap:20px;}
+
+.upload-card{background:var(--card);border:2px dashed var(--border2);border-radius:var(--r3);
+  padding:32px 24px;text-align:center;cursor:pointer;transition:all .2s;position:relative;}
+.upload-card:hover{border-color:var(--accent);background:rgba(108,99,255,.05);}
+.upload-card.drag{border-color:var(--accent);background:rgba(108,99,255,.1);transform:scale(1.01);}
+.upload-icon{font-size:2.4rem;margin-bottom:10px;}
+.upload-title{font-family:var(--display);font-size:1.05rem;font-weight:700;margin-bottom:5px;}
+.upload-sub{font-size:.82rem;color:var(--muted);line-height:1.6;}
+.upload-hint{margin-top:10px;font-size:.78rem;color:var(--accent2);font-weight:600;}
+#file-input{display:none;}
+
+/* File tree */
+.file-tree{display:flex;flex-direction:column;gap:6px;}
+.lang-node{background:var(--card);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;}
+.lang-header{display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;transition:background .18s;}
+.lang-header:hover{background:rgba(108,99,255,.06);}
+.lang-icon{font-size:1.2rem;}
+.lang-name{font-family:var(--display);font-size:.95rem;font-weight:700;flex:1;}
+.lang-count{font-size:.78rem;color:var(--muted);background:rgba(255,255,255,.05);
+  padding:2px 8px;border-radius:8px;}
+.lang-toggle{font-size:.75rem;color:var(--muted);transition:transform .2s;flex-shrink:0;}
+.lang-toggle.open{transform:rotate(180deg);}
+.lang-children{border-top:1px solid var(--border);padding:8px 10px;
+  display:flex;flex-direction:column;gap:4px;}
+.lang-children.collapsed{display:none;}
+.sheet-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--r);
+  cursor:pointer;transition:background .15s;border:1px solid transparent;}
+.sheet-row:hover{background:rgba(108,99,255,.06);}
+.sheet-row.selected{background:rgba(108,99,255,.1);border-color:rgba(108,99,255,.25);}
+.sheet-checkbox{width:18px;height:18px;border-radius:5px;border:2px solid var(--border2);
+  background:transparent;display:flex;align-items:center;justify-content:center;
+  transition:all .18s;flex-shrink:0;}
+.sheet-row.selected .sheet-checkbox{background:var(--accent);border-color:var(--accent);}
+.sheet-checkbox::after{content:'✓';font-size:.7rem;color:#fff;opacity:0;transition:opacity .15s;}
+.sheet-row.selected .sheet-checkbox::after{opacity:1;}
+.sheet-name{font-size:.88rem;font-weight:600;flex:1;}
+.sheet-count{font-size:.75rem;color:var(--muted);}
+.sheet-source{font-size:.72rem;color:var(--accent2);font-style:italic;margin-left:2px;}
+
+.section-label{font-family:var(--display);font-size:.78rem;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;}
+
+/* ══════════════════════════════════════
+   STEP 2 — TYPE SELECTOR
+══════════════════════════════════════ */
+.type-wrap{width:100%;max-width:720px;display:flex;flex-direction:column;gap:20px;}
+.type-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+@media(max-width:500px){.type-cards{grid-template-columns:1fr;}}
+.type-card{background:var(--card);border:2px solid var(--border);border-radius:var(--r2);
+  padding:20px;cursor:pointer;transition:all .2s;text-align:center;}
+.type-card:hover{border-color:var(--border2);transform:translateY(-2px);}
+.type-card.selected{border-color:var(--accent);background:rgba(108,99,255,.1);}
+.type-card.selected-gold{border-color:var(--gold);background:rgba(240,180,41,.08);}
+.type-em{font-size:2.2rem;margin-bottom:10px;display:block;}
+.type-name{font-family:var(--display);font-size:1rem;font-weight:700;margin-bottom:5px;}
+.type-desc{font-size:.8rem;color:var(--muted);line-height:1.5;}
+
+/* ══════════════════════════════════════
+   STEP 3 — VOCAB SELECTOR
+══════════════════════════════════════ */
+.vocab-sel-wrap{width:100%;max-width:720px;display:flex;flex-direction:column;gap:16px;}
+.sel-summary{background:var(--card);border:1px solid var(--border);border-radius:var(--r);
+  padding:12px 16px;font-size:.85rem;color:var(--muted2);line-height:1.6;}
+.sel-summary strong{color:var(--accent3);}
+.sel-actions{display:flex;gap:8px;flex-wrap:wrap;}
+.btn-sel-all{padding:7px 14px;background:rgba(108,99,255,.1);border:1.5px solid rgba(108,99,255,.3);
+  border-radius:var(--r);font-size:.82rem;font-weight:600;color:var(--accent2);cursor:pointer;transition:all .18s;}
+.btn-sel-all:hover{background:rgba(108,99,255,.2);}
+.btn-sel-none{padding:7px 14px;background:transparent;border:1.5px solid var(--border2);
+  border-radius:var(--r);font-size:.82rem;font-weight:600;color:var(--muted);cursor:pointer;transition:all .18s;}
+.btn-sel-none:hover{color:var(--white);}
+
+/* ══════════════════════════════════════
+   STEP 4 — MODE SELECTOR
+══════════════════════════════════════ */
+.mode-wrap{width:100%;max-width:720px;display:flex;flex-direction:column;gap:16px;}
+.mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+@media(max-width:500px){.mode-grid{grid-template-columns:1fr;}}
+.mode-chip{background:var(--card);border:2px solid var(--border);border-radius:var(--r);
+  padding:12px 14px;cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:10px;}
+.mode-chip:hover{border-color:var(--border2);}
+.mode-chip.selected{border-color:var(--accent);background:rgba(108,99,255,.1);}
+.mode-em{font-size:1.3rem;flex-shrink:0;}
+.mode-name{font-size:.9rem;font-weight:700;line-height:1.2;}
+.mode-desc{font-size:.75rem;color:var(--muted);margin-top:2px;}
+
+/* Navigation buttons */
+.nav-btns{display:flex;gap:10px;flex-wrap:wrap;width:100%;max-width:720px;margin-top:4px;}
+.btn-nav-back{padding:12px 20px;background:transparent;border:1.5px solid var(--border2);
+  border-radius:var(--r2);font-family:var(--display);font-size:.95rem;font-weight:700;
+  color:var(--muted2);cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:6px;}
+.btn-nav-back:hover{border-color:var(--accent2);color:var(--accent3);}
+.btn-nav-next{flex:1;padding:14px 24px;
+  background:linear-gradient(135deg,var(--accent),#8b5cf6);
+  border:none;border-radius:var(--r2);font-family:var(--display);font-size:1rem;font-weight:700;
+  color:#fff;cursor:pointer;transition:all .2s;box-shadow:0 6px 24px rgba(108,99,255,.35);}
+.btn-nav-next:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(108,99,255,.45);}
+.btn-nav-next:disabled{opacity:.35;cursor:not-allowed;transform:none;box-shadow:none;}
+.btn-nav-next.gold{background:linear-gradient(135deg,#f59e0b,#ef4444);}
+
+/* Save/Load */
+.save-row{display:flex;gap:8px;flex-wrap:wrap;}
+.btn-save{padding:9px 18px;background:rgba(240,180,41,.1);border:1.5px solid rgba(240,180,41,.3);
+  border-radius:var(--r);font-family:var(--font);font-size:.85rem;font-weight:600;
+  color:var(--gold);cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:6px;}
+.btn-save:hover{background:rgba(240,180,41,.18);}
+.btn-load-prog{padding:9px 18px;background:rgba(108,99,255,.1);border:1.5px solid rgba(108,99,255,.3);
+  border-radius:var(--r);font-family:var(--font);font-size:.85rem;font-weight:600;
+  color:var(--accent2);cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:6px;}
+.btn-load-prog:hover{background:rgba(108,99,255,.2);}
+
+/* ══════════════════════════════════════
+   LEARN SCREEN
+══════════════════════════════════════ */
+.learn-inner{max-width:760px;margin:0 auto;width:100%;display:flex;flex-direction:column;gap:10px;padding-bottom:30px;}
+
+.learn-topbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
+.topbar-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.btn-back{padding:7px 14px;background:transparent;border:1.5px solid var(--border2);border-radius:var(--r);
+  font-size:.82rem;font-weight:600;color:var(--muted2);cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:5px;}
+.btn-back:hover{border-color:var(--accent2);color:var(--accent3);}
+.mode-label{background:rgba(108,99,255,.12);border:1px solid rgba(108,99,255,.25);
+  border-radius:10px;padding:4px 12px;font-size:.78rem;font-weight:700;color:var(--accent3);}
+.weak-label{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.25);
+  border-radius:10px;padding:4px 12px;font-size:.78rem;font-weight:700;color:var(--gold2);}
+
+.prog-bar-wrap{background:rgba(255,255,255,.05);border-radius:20px;height:8px;overflow:hidden;}
+.prog-bar-fill{height:100%;border-radius:20px;
+  background:linear-gradient(90deg,var(--accent),var(--cyan));
+  transition:width .5s cubic-bezier(.34,1.3,.64,1);}
+
+.stats-row{display:flex;gap:8px;flex-wrap:wrap;}
+.stat-pill{background:var(--card);border:1px solid var(--border);border-radius:var(--r);
+  padding:6px 12px;font-size:.8rem;font-weight:600;display:flex;align-items:center;gap:5px;}
+.stat-pill.correct{color:var(--green);border-color:rgba(52,211,153,.25);}
+.stat-pill.wrong{color:var(--red);border-color:rgba(248,113,113,.25);}
+.stat-pill.streak{color:var(--gold2);border-color:rgba(240,180,41,.25);}
+.stat-pill.remain{color:var(--muted2);}
+
+.mascot-panel{background:linear-gradient(135deg,rgba(108,99,255,.07),rgba(196,181,253,.04));
+  border:1.5px solid rgba(108,99,255,.2);border-radius:var(--r2);padding:12px 16px;
+  display:flex;gap:12px;align-items:flex-start;}
+.mascot-owl{font-size:2rem;animation:lbob 3s ease-in-out infinite;flex-shrink:0;padding-top:2px;}
+@keyframes lbob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-5px) rotate(2deg)}}
+.mascot-bubble{flex:1;font-size:.9rem;line-height:1.6;color:var(--muted2);}
+.mascot-bubble strong{color:var(--accent3);}
+
+.q-card{background:var(--card);border:2px solid var(--border);border-top:3px solid var(--accent);
+  border-radius:var(--r2);padding:20px;}
+.q-label{font-size:.75rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:10px;}
+.q-word{font-family:var(--display);font-size:clamp(1.4rem,5vw,2rem);font-weight:800;color:var(--white);
+  margin-bottom:6px;line-height:1.2;}
+.q-hint{font-size:.82rem;color:var(--muted);margin-bottom:4px;}
+.q-note{font-size:.78rem;color:var(--accent3);font-style:italic;}
+
+.know-badge{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;font-weight:700;
+  padding:2px 9px;border-radius:8px;margin-bottom:8px;}
+.know-badge.good{background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.25);color:var(--green);}
+.know-badge.medium{background:rgba(240,180,41,.12);border:1px solid rgba(240,180,41,.25);color:var(--gold);}
+.know-badge.weak{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.25);color:var(--red);}
+.know-badge.new{background:rgba(108,99,255,.12);border:1px solid rgba(108,99,255,.25);color:var(--accent3);}
+
+.sc-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:14px;}
+.sc-btn{padding:12px 16px;background:rgba(255,255,255,.03);border:2px solid var(--border);
+  border-radius:var(--r);color:var(--white);font-family:var(--font);font-size:.95rem;font-weight:600;
+  cursor:pointer;transition:all .18s;text-align:left;display:flex;align-items:center;gap:10px;}
+.sc-btn:hover:not(:disabled){background:rgba(108,99,255,.08);border-color:var(--accent2);transform:translateX(3px);}
+.sc-btn.ok{background:rgba(52,211,153,.1);border-color:var(--green);color:#a7f3d0;}
+.sc-btn.bad{background:rgba(248,113,113,.1);border-color:var(--red);color:#fecaca;animation:shk .35s ease;}
+.sc-btn.reveal{background:rgba(52,211,153,.06);border-color:rgba(52,211,153,.3);color:#a7f3d0;}
+.sc-letter{width:22px;height:22px;border-radius:6px;background:rgba(108,99,255,.15);
+  border:1px solid rgba(108,99,255,.35);color:var(--accent3);font-family:var(--mono);
+  font-size:.78rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+@keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+
+.inp-row{display:flex;gap:8px;margin-top:14px;}
+.v-inp{flex:1;padding:12px 16px;background:rgba(255,255,255,.04);border:2px solid var(--border);
+  border-radius:var(--r);color:var(--white);font-family:var(--mono);font-size:1.05rem;
+  outline:none;transition:border-color .2s;}
+.v-inp:focus{border-color:var(--accent);}
+.v-inp.ok{border-color:var(--green);background:rgba(52,211,153,.07);color:var(--green);}
+.v-inp.bad{border-color:var(--red);background:rgba(248,113,113,.07);color:var(--red);animation:shk .35s ease;}
+.btn-check{padding:12px 20px;background:linear-gradient(135deg,var(--accent),#7c3aed);border:none;
+  border-radius:var(--r);font-family:var(--display);font-size:.92rem;font-weight:700;
+  color:#fff;cursor:pointer;transition:all .18s;white-space:nowrap;}
+.btn-check:hover{transform:translateY(-2px);}
+.btn-check:disabled{opacity:.4;cursor:not-allowed;transform:none;}
+
+.tf-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
+.tf-btn{padding:18px;background:rgba(255,255,255,.03);border:2px solid var(--border);
+  border-radius:var(--r);font-family:var(--display);font-size:1.3rem;font-weight:700;
+  cursor:pointer;transition:all .2s;text-align:center;color:var(--white);}
+.tf-btn:hover:not(:disabled){transform:scale(1.04);}
+.tf-btn.ok{border-color:var(--green);background:rgba(52,211,153,.1);color:#a7f3d0;}
+.tf-btn.bad{border-color:var(--red);background:rgba(248,113,113,.08);color:#fecaca;}
+
+.scramble-wrap{margin-top:14px;}
+.tile-source{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:10px;}
+.tile{min-width:36px;height:36px;padding:0 10px;background:rgba(108,99,255,.12);
+  border:2px solid rgba(108,99,255,.3);border-radius:8px;color:var(--accent3);
+  font-family:var(--mono);font-size:.98rem;font-weight:700;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:all .16s;user-select:none;}
+.tile:hover{background:rgba(108,99,255,.22);transform:translateY(-2px);}
+.tile.used{opacity:.2;cursor:default;transform:none;}
+.tile-answer{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:42px;
+  padding:8px;background:rgba(34,211,238,.04);border-radius:10px;
+  border:1px dashed rgba(34,211,238,.2);}
+.ans-tile{min-width:36px;height:36px;padding:0 10px;background:rgba(34,211,238,.08);
+  border:2px solid rgba(34,211,238,.25);border-radius:8px;color:var(--cyan);
+  font-family:var(--mono);font-size:.98rem;font-weight:700;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:all .16s;}
+.ans-tile:hover{background:rgba(34,211,238,.15);}
+
+.hm-wrap{margin-top:14px;display:flex;gap:16px;flex-wrap:wrap;}
+.hm-word{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;}
+.hm-letter{width:24px;height:30px;border-bottom:2px solid var(--accent);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:1rem;font-weight:700;color:var(--white);}
+.hm-letter.space{border:none;width:12px;}
+.hm-keyboard{display:flex;flex-wrap:wrap;gap:4px;}
+.hm-key{width:27px;height:27px;background:rgba(255,255,255,.05);border:1px solid var(--border);
+  border-radius:6px;color:var(--white);font-family:var(--mono);font-size:.8rem;font-weight:600;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.hm-key:hover:not(:disabled){background:rgba(108,99,255,.15);border-color:var(--accent);}
+.hm-key:disabled{opacity:.22;cursor:default;}
+.hm-key.hit{background:rgba(52,211,153,.12);border-color:var(--green);color:var(--green);}
+.hm-key.miss{background:rgba(248,113,113,.08);border-color:var(--red);color:var(--red);}
+.hm-svg-wrap{flex-shrink:0;}
+
+.cloze-box{margin-top:14px;padding:14px 16px;background:rgba(34,211,238,.04);
+  border:1px solid rgba(34,211,238,.18);border-radius:var(--r);line-height:2.2;font-size:.98rem;}
+.cloze-inp{display:inline-block;background:rgba(255,255,255,.05);border:2px solid var(--border);
+  border-radius:8px;color:var(--cyan);font-family:var(--mono);font-size:.9rem;
+  padding:3px 10px;outline:none;min-width:100px;text-align:center;transition:all .2s;}
+.cloze-inp:focus{border-color:var(--cyan);}
+.cloze-inp.ok{border-color:var(--green);color:var(--green);background:rgba(52,211,153,.08);}
+.cloze-inp.bad{border-color:var(--red);color:var(--red);background:rgba(248,113,113,.06);}
+
+.feedback{display:none;margin-top:10px;padding:11px 14px;border-radius:var(--r);
+  font-size:.88rem;line-height:1.6;font-weight:600;}
+.feedback.on{display:block;animation:su .28s ease;}
+.feedback.ok{background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.25);color:#a7f3d0;}
+.feedback.bad{background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.22);color:#fecaca;}
+@keyframes su{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+
+.action-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px;}
+.btn-next{flex:1;padding:12px;background:linear-gradient(135deg,rgba(108,99,255,.18),rgba(108,99,255,.08));
+  border:2px solid rgba(108,99,255,.35);border-radius:var(--r);color:var(--accent3);
+  font-family:var(--display);font-size:.98rem;font-weight:700;cursor:pointer;transition:all .18s;
+  display:none;}
+.btn-next.on{display:block;animation:su .28s ease .1s both;}
+.btn-next:hover{background:rgba(108,99,255,.25);}
+.btn-skip{padding:9px 14px;background:transparent;border:1px solid rgba(255,255,255,.07);
+  border-radius:var(--r);color:rgba(107,112,153,.5);font-size:.78rem;cursor:pointer;transition:all .18s;}
+.btn-skip:hover{color:var(--muted2);}
+
+.end-wrap{max-width:540px;width:100%;text-align:center;display:flex;flex-direction:column;gap:18px;align-items:center;}
+.end-icon{font-size:4rem;animation:float 2s ease-in-out infinite;}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.end-title{font-family:var(--display);font-size:clamp(1.6rem,6vw,2.4rem);font-weight:800;
+  background:linear-gradient(135deg,var(--gold2),var(--pink));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.end-stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;}
+.end-stat{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:12px 16px;text-align:center;}
+.end-stat-val{font-family:var(--display);font-size:1.6rem;font-weight:800;color:var(--white);}
+.end-stat-lbl{font-size:.75rem;color:var(--muted);margin-top:2px;}
+.end-btns{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;}
+.btn-end{padding:12px 24px;border-radius:var(--r2);font-family:var(--display);font-size:.95rem;
+  font-weight:700;cursor:pointer;transition:all .18s;border:none;}
+.btn-end.prim{background:linear-gradient(135deg,var(--accent),#7c3aed);color:#fff;
+  box-shadow:0 5px 20px rgba(108,99,255,.35);}
+.btn-end.prim:hover{transform:translateY(-2px);}
+.btn-end.sec{background:var(--card);border:1.5px solid var(--border2);color:var(--muted2);}
+.btn-end.sec:hover{border-color:var(--accent2);color:var(--accent3);}
+</style>
+</head>
+<body>
+
+<!-- ══ INSTALL BANNER ══ -->
+<div id="install-banner">
+  <div class="install-icon">📚</div>
+  <div class="install-text">
+    <strong>App installieren</strong>
+    <span>Zum Startbildschirm hinzufügen</span>
+  </div>
+  <button class="btn-install" id="btn-install-confirm">Installieren</button>
+  <button class="btn-install-close" onclick="dismissInstall()">✕</button>
+</div>
+
+<!-- ══ STEP 1: UPLOAD ══ -->
+<div class="screen active" id="screen-upload">
+<div class="step-header">
+  <div class="step-indicator">
+    <div class="step-dot active" id="sd1">1</div>
+    <div class="step-line" id="sl1"></div>
+    <div class="step-dot" id="sd2">2</div>
+    <div class="step-line" id="sl2"></div>
+    <div class="step-dot" id="sd3">3</div>
+    <div class="step-line" id="sl3"></div>
+    <div class="step-dot" id="sd4">4</div>
+  </div>
+  <div class="step-title">📚 VokabelMeister</div>
+  <div class="step-sub">Lade eine oder mehrere Excel-Dateien hoch · wähle Mappen</div>
+</div>
+<div class="upload-wrap">
+
+  <div>
+    <div class="section-label">📂 Dateien hochladen</div>
+    <div class="upload-card" id="upload-card" onclick="document.getElementById('file-input').click()">
+      <div class="upload-icon">📊</div>
+      <div class="upload-title">Excel-Dateien (.xlsx) hier ablegen oder klicken</div>
+      <div class="upload-sub">Mehrere Dateien gleichzeitig möglich · Format: Spalte A = Vokabel · B = Übersetzung · C = Hinweis<br>
+        Der Dateiname wird als Sprache verwendet · Tabellenblätter werden als Mappen angezeigt.</div>
+      <div class="upload-hint" id="upload-status">Noch keine Datei geladen</div>
+    </div>
+    <input type="file" id="file-input" accept=".xlsx" multiple onchange="loadMultipleXLSX(event)">
+  </div>
+
+  <div id="tree-section" style="display:none;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <div class="section-label" style="margin-bottom:0">📁 Geladene Dateien</div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn-sel-all" onclick="selectAllSheets()">Alle wählen</button>
+        <button class="btn-sel-none" onclick="deselectAllSheets()">Keine</button>
+      </div>
+    </div>
+    <div class="file-tree" id="file-tree"></div>
+  </div>
+
+  <div id="save-section" style="display:none;">
+    <div class="section-label">💾 Fortschritt</div>
+    <div class="save-row">
+      <button class="btn-save" onclick="saveProgress()">⬇️ Fortschritt speichern</button>
+      <label class="btn-load-prog" style="cursor:pointer">
+        ⬆️ Fortschritt laden
+        <input type="file" accept=".json" style="display:none" onchange="loadProgress(event)">
+      </label>
+    </div>
+  </div>
+
+  <div class="nav-btns" id="upload-next-row" style="display:none;">
+    <button class="btn-nav-next" id="btn-upload-next" onclick="goToStep2()" disabled>
+      Weiter → Lernmodus wählen
+    </button>
+  </div>
+</div>
+</div>
+
+<!-- ══ STEP 2: SESSION TYPE ══ -->
+<div class="screen" id="screen-type">
+<div class="step-header">
+  <div class="step-indicator">
+    <div class="step-dot done">✓</div><div class="step-line done"></div>
+    <div class="step-dot active">2</div><div class="step-line"></div>
+    <div class="step-dot">3</div><div class="step-line"></div>
+    <div class="step-dot">4</div>
+  </div>
+  <div class="step-title">Wie möchtest du lernen?</div>
+  <div class="step-sub">Wähle deinen Lernmodus</div>
+</div>
+<div class="type-wrap">
+  <div class="type-cards">
+    <div class="type-card" id="type-free" onclick="selectSessionType('free')">
+      <span class="type-em">🎯</span>
+      <div class="type-name">Freies Lernen</div>
+      <div class="type-desc">Du wählst selbst, welche Vokabeln du üben möchtest.</div>
+    </div>
+    <div class="type-card" id="type-weak" onclick="selectSessionType('weak')">
+      <span class="type-em">🔥</span>
+      <div class="type-name">Schwächen trainieren</div>
+      <div class="type-desc">Vokabeln mit der niedrigsten Erfolgsquote werden bevorzugt.</div>
+    </div>
+  </div>
+  <div class="nav-btns">
+    <button class="btn-nav-back" onclick="goToStep1()">← Zurück</button>
+    <button class="btn-nav-next" id="btn-type-next" onclick="goToStep3()" disabled>Weiter → Vokabeln wählen</button>
+  </div>
+</div>
+</div>
+
+<!-- ══ STEP 3: VOCAB SELECTION ══ -->
+<div class="screen" id="screen-vocab">
+<div class="step-header">
+  <div class="step-indicator">
+    <div class="step-dot done">✓</div><div class="step-line done"></div>
+    <div class="step-dot done">✓</div><div class="step-line done"></div>
+    <div class="step-dot active">3</div><div class="step-line"></div>
+    <div class="step-dot">4</div>
+  </div>
+  <div class="step-title">Vokabeln auswählen</div>
+  <div class="step-sub" id="vocab-step-sub">Wähle die Mappen, die du lernen möchtest</div>
+</div>
+<div class="vocab-sel-wrap">
+  <div class="sel-summary" id="vocab-sel-summary">Noch keine Mappen ausgewählt.</div>
+  <div class="sel-actions">
+    <button class="btn-sel-all" onclick="selectAllVocab()">Alle wählen</button>
+    <button class="btn-sel-none" onclick="deselectAllVocab()">Keine</button>
+  </div>
+  <div class="file-tree" id="vocab-tree"></div>
+  <div class="nav-btns">
+    <button class="btn-nav-back" onclick="goToStep2()">← Zurück</button>
+    <button class="btn-nav-next" id="btn-vocab-next" onclick="goToStep4()" disabled>Weiter → Lernmodi wählen</button>
+  </div>
+</div>
+</div>
+
+<!-- ══ STEP 4: MODE SELECTION ══ -->
+<div class="screen" id="screen-modes">
+<div class="step-header">
+  <div class="step-indicator">
+    <div class="step-dot done">✓</div><div class="step-line done"></div>
+    <div class="step-dot done">✓</div><div class="step-line done"></div>
+    <div class="step-dot done">✓</div><div class="step-line done"></div>
+    <div class="step-dot active">4</div>
+  </div>
+  <div class="step-title">Lernmodi wählen</div>
+  <div class="step-sub">Mehrere Arten gleichzeitig — werden gemischt</div>
+</div>
+<div class="mode-wrap">
+  <div class="mode-grid" id="mode-grid"></div>
+  <div id="mode-summary" style="font-size:.82rem;color:var(--muted2);line-height:1.6;"></div>
+  <div class="nav-btns">
+    <button class="btn-nav-back" onclick="goToStep3()">← Zurück</button>
+    <button class="btn-nav-next" id="btn-start" onclick="startSession()" disabled>🚀 Lernen starten!</button>
+  </div>
+</div>
+</div>
+
+<!-- ══ LEARN SCREEN ══ -->
+<div class="screen" id="learn-screen">
+<div class="learn-inner">
+  <div class="learn-topbar">
+    <div class="topbar-left">
+      <button class="btn-back" onclick="backToVocabSelection()">← Auswahl</button>
+      <span id="session-mode-label" class="mode-label">Freies Lernen</span>
+      <span style="font-size:.78rem;color:var(--muted);" id="session-sheet-label"></span>
+    </div>
+    <button class="btn-save" onclick="saveProgress()" style="font-size:.78rem;padding:6px 13px;">💾</button>
+  </div>
+  <div><div class="prog-bar-wrap"><div class="prog-bar-fill" id="prog-fill" style="width:0%"></div></div></div>
+  <div class="stats-row">
+    <div class="stat-pill correct">✅ <span id="stat-correct">0</span></div>
+    <div class="stat-pill wrong">❌ <span id="stat-wrong">0</span></div>
+    <div class="stat-pill streak">🔥 <span id="stat-streak">0</span></div>
+    <div class="stat-pill remain">📚 <span id="stat-remain">0</span></div>
+  </div>
+  <div class="mascot-panel">
+    <div class="mascot-owl">🦉</div>
+    <div class="mascot-bubble" id="mascot-msg">Los geht's! Viel Erfolg! 💪</div>
+  </div>
+  <div class="q-card" id="q-card">
+    <div class="q-label" id="q-label">⚡ Aufgabe</div>
+    <div id="know-badge-wrap"></div>
+    <div class="q-word" id="q-word"></div>
+    <div class="q-hint" id="q-hint"></div>
+    <div class="q-note" id="q-note"></div>
+    <div id="q-input-area"></div>
+    <div class="feedback" id="feedback"></div>
+    <div class="action-row">
+      <button class="btn-next" id="btn-next" onclick="nextQuestion()">Weiter ›</button>
+      <button class="btn-skip" id="btn-skip" onclick="skipQuestion()">⏭ Überspringen</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══ END SCREEN ══ -->
+<div class="screen" id="end-screen">
+<div class="end-wrap">
+  <div class="end-icon">🏆</div>
+  <div class="end-title" id="end-title">Runde abgeschlossen!</div>
+  <p style="color:var(--muted2);font-size:.92rem;line-height:1.7;max-width:400px;text-align:center" id="end-sub"></p>
+  <div class="end-stats-grid" id="end-stats-grid"></div>
+  <div class="end-btns">
+    <button class="btn-end prim" onclick="continueSession()">🔄 Nochmal</button>
+    <button class="btn-end sec" onclick="backToVocabSelection()">📋 Auswahl</button>
+    <button class="btn-end sec" onclick="goToStep1()">🏠 Hauptmenü</button>
+  </div>
+</div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+'use strict';
+
+// ── PWA: Service Worker + Install Banner ──
+let deferredInstallPrompt = null;
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  });
+}
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.getElementById('install-banner').classList.add('show');
+});
+
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-banner').classList.remove('show');
+  deferredInstallPrompt = null;
+  toast('🎉','App installiert!');
+});
+
+document.getElementById('btn-install-confirm').onclick = async () => {
+  if(!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  const { outcome } = await deferredInstallPrompt.userChoice;
+  if(outcome === 'accepted') toast('🎉','App wird installiert!');
+  deferredInstallPrompt = null;
+  document.getElementById('install-banner').classList.remove('show');
+};
+
+function dismissInstall(){
+  document.getElementById('install-banner').classList.remove('show');
+}
+
+// ════════════════════════════════════════
+//   MODES
+// ════════════════════════════════════════
+const MODES = [
+  {id:'sc',    em:'🎯', name:'Auswahlaufgabe',      desc:'Eine richtige Antwort aus 4 Optionen.'},
+  {id:'type',  em:'⌨️', name:'Eingabe',             desc:'Schreibe die Übersetzung selbst.'},
+  {id:'tf',    em:'✅', name:'Richtig / Falsch',     desc:'Ist die angezeigte Übersetzung korrekt?'},
+  {id:'scr',   em:'🧩', name:'Buchstaben sortieren', desc:'Bringe die Buchstaben in die richtige Reihenfolge.'},
+  {id:'hm',    em:'🪢', name:'Hangman',             desc:'Errate die Übersetzung Buchstabe für Buchstabe.'},
+  {id:'cloze', em:'📝', name:'Lückentext',           desc:'Ergänze den fehlenden Teil.'},
+];
+
+let files = {};
+let selectedSheets = new Set();
+let selectedModes  = new Set(['sc','type']);
+let sessionType    = null;
+let vocabStats     = {};
+let session        = null;
+
+// ════════════════════════════════════════
+//   NAVIGATION
+// ════════════════════════════════════════
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+function goToStep1(){ showScreen('screen-upload'); }
+function goToStep2(){
+  showScreen('screen-type');
+  document.getElementById('type-free').className='type-card'+(sessionType==='free'?' selected':'');
+  document.getElementById('type-weak').className='type-card'+(sessionType==='weak'?' selected-gold':'');
+  document.getElementById('btn-type-next').disabled=(sessionType===null);
+}
+function goToStep3(){ showScreen('screen-vocab'); renderVocabTree(); updateVocabSummary(); }
+function goToStep4(){
+  if(selectedSheets.size===0){toast('⚠️','Mindestens eine Mappe auswählen!');return;}
+  showScreen('screen-modes'); renderModePicker();
+}
+function startSession(){
+  if(selectedModes.size===0){toast('ℹ️','Mindestens einen Modus auswählen!');return;}
+  buildAndStart();
+}
+function backToVocabSelection(){
+  session=null;
+  document.getElementById('learn-screen').classList.remove('active');
+  document.getElementById('end-screen').classList.remove('active');
+  goToStep3();
+}
+
+// ════════════════════════════════════════
+//   SESSION TYPE
+// ════════════════════════════════════════
+function selectSessionType(type){
+  sessionType=type;
+  document.getElementById('type-free').className='type-card'+(type==='free'?' selected':'');
+  document.getElementById('type-weak').className='type-card'+(type==='weak'?' selected-gold':'');
+  document.getElementById('btn-type-next').disabled=false;
+  document.getElementById('vocab-step-sub').textContent=
+    type==='weak'?'Wähle die Mappen für das Schwächen-Training':'Wähle die Mappen, die du lernen möchtest';
+}
+
+// ════════════════════════════════════════
+//   MULTI-FILE LOADING
+// ════════════════════════════════════════
+function loadMultipleXLSX(ev){
+  const fileList=Array.from(ev.target.files);
+  if(!fileList.length) return;
+  processFiles(fileList);
+  ev.target.value='';
+}
+function processFiles(fileList){
+  let loaded=0;
+  fileList.forEach(file=>{
+    const reader=new FileReader();
+    reader.onload=e=>{
+      try{
+        const wb=XLSX.read(e.target.result,{type:'array'});
+        const lang=file.name.replace(/\.xlsx$/i,'');
+        if(!files[lang]) files[lang]={};
+        wb.SheetNames.forEach(name=>{
+          const ws=wb.Sheets[name];
+          const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+          const vocab=[];
+          rows.forEach(row=>{
+            const front=(row[0]||'').toString().trim();
+            const back=(row[1]||'').toString().trim();
+            const note=(row[2]||'').toString().trim();
+            if(!front||!back) return;
+            if(front.startsWith('Wörter')||front.startsWith('#')) return;
+            if(front.includes('🇬🇧')||front.includes('🏛️')||front.includes('Latein')||front.includes('Englisch')) return;
+            vocab.push({front,back,note});
+          });
+          if(vocab.length>0) files[lang][name]=vocab;
+        });
+      }catch(err){toast('❌','Fehler: '+file.name);}
+      loaded++;
+      if(loaded===fileList.length) onFilesLoaded();
+    };
+    reader.readAsArrayBuffer(file);
+  });
+}
+function onFilesLoaded(){
+  const langCount=Object.keys(files).length;
+  let sheetCount=0;
+  Object.values(files).forEach(f=>sheetCount+=Object.keys(f).length);
+  if(sheetCount===0){toast('⚠️','Keine Vokabeln gefunden!');return;}
+  document.getElementById('upload-status').textContent=`✅ ${langCount} Datei(en) · ${sheetCount} Mappen geladen`;
+  document.getElementById('tree-section').style.display='block';
+  document.getElementById('save-section').style.display='block';
+  document.getElementById('upload-next-row').style.display='flex';
+  renderFileTree();
+  selectAllSheets();
+  toast('📚',`${sheetCount} Mappen aus ${langCount} Datei(en) geladen!`);
+}
+
+// ════════════════════════════════════════
+//   FILE TREE
+// ════════════════════════════════════════
+function sheetKey(lang,sheet){return lang+'|||'+sheet;}
+
+function renderFileTree(){
+  const tree=document.getElementById('file-tree');
+  tree.innerHTML='';
+  Object.entries(files).forEach(([lang,sheets])=>tree.appendChild(buildLangNode(lang,sheets,'upload')));
+}
+
+function buildLangNode(lang,sheets,context){
+  const node=document.createElement('div');
+  node.className='lang-node';
+  const sheetNames=Object.keys(sheets);
+  const totalVocab=sheetNames.reduce((s,n)=>s+sheets[n].length,0);
+  const header=document.createElement('div');
+  header.className='lang-header';
+  header.innerHTML=`<span class="lang-icon">🌐</span><span class="lang-name">${esc(lang)}</span>
+    <span class="lang-count">${sheetNames.length} Mappen · ${totalVocab} Vokabeln</span>
+    <span class="lang-toggle open" id="toggle-${context}-${esc(lang)}">▼</span>`;
+  const children=document.createElement('div');
+  children.className='lang-children';
+  children.id=`children-${context}-${esc(lang)}`;
+  sheetNames.forEach(sheetName=>{
+    const key=sheetKey(lang,sheetName);
+    const row=document.createElement('div');
+    row.className='sheet-row'+(selectedSheets.has(key)?' selected':'');
+    row.id=`row-${context}-${CSS.escape(key)}`;
+    row.innerHTML=`<div class="sheet-checkbox"></div>
+      <span class="sheet-name">${esc(sheetName)}</span>
+      <span class="sheet-count">${sheets[sheetName].length} Vok.</span>
+      <span class="sheet-source">${esc(lang)}</span>`;
+    row.onclick=()=>toggleSheetSelection(key,context);
+    children.appendChild(row);
+  });
+  header.onclick=()=>{
+    const isOpen=!children.classList.contains('collapsed');
+    children.classList.toggle('collapsed',isOpen);
+    const tog=document.getElementById(`toggle-${context}-${esc(lang)}`);
+    if(tog) tog.classList.toggle('open',!isOpen);
+  };
+  node.appendChild(header); node.appendChild(children);
+  return node;
+}
+
+function toggleSheetSelection(key,context){
+  if(selectedSheets.has(key)) selectedSheets.delete(key);
+  else selectedSheets.add(key);
+  updateRowVisual(key,'upload'); updateRowVisual(key,'vocab');
+  updateUploadNextBtn(); updateVocabSummary();
+  if(context==='vocab') updateVocabNextBtn();
+}
+function updateRowVisual(key,context){
+  const row=document.getElementById(`row-${context}-${CSS.escape(key)}`);
+  if(row){ if(selectedSheets.has(key)) row.classList.add('selected'); else row.classList.remove('selected'); }
+}
+function selectAllSheets(){
+  Object.entries(files).forEach(([lang,sheets])=>Object.keys(sheets).forEach(n=>selectedSheets.add(sheetKey(lang,n))));
+  refreshAllRows(); updateUploadNextBtn(); updateVocabSummary(); updateVocabNextBtn();
+}
+function deselectAllSheets(){
+  selectedSheets.clear(); refreshAllRows(); updateUploadNextBtn(); updateVocabSummary(); updateVocabNextBtn();
+}
+function selectAllVocab(){selectAllSheets();}
+function deselectAllVocab(){deselectAllSheets();}
+function refreshAllRows(){
+  ['upload','vocab'].forEach(ctx=>{
+    Object.entries(files).forEach(([lang,sheets])=>Object.keys(sheets).forEach(n=>updateRowVisual(sheetKey(lang,n),ctx)));
+  });
+}
+function updateUploadNextBtn(){const btn=document.getElementById('btn-upload-next');if(btn)btn.disabled=selectedSheets.size===0;}
+function updateVocabNextBtn(){const btn=document.getElementById('btn-vocab-next');if(btn)btn.disabled=selectedSheets.size===0;}
+function updateVocabSummary(){
+  let total=0;
+  selectedSheets.forEach(key=>{const[lang,sheet]=key.split('|||');if(files[lang]&&files[lang][sheet])total+=files[lang][sheet].length;});
+  const el=document.getElementById('vocab-sel-summary');
+  if(el) el.innerHTML=selectedSheets.size===0?'Noch keine Mappen ausgewählt.':
+    `<strong>${selectedSheets.size} Mappe(n)</strong> ausgewählt · <strong>${total}</strong> Vokabeln`;
+  updateVocabNextBtn();
+}
+
+function renderVocabTree(){
+  const tree=document.getElementById('vocab-tree');
+  tree.innerHTML='';
+  Object.entries(files).forEach(([lang,sheets])=>tree.appendChild(buildLangNode(lang,sheets,'vocab')));
+}
+
+// ════════════════════════════════════════
+//   MODE PICKER
+// ════════════════════════════════════════
+function renderModePicker(){
+  const grid=document.getElementById('mode-grid');
+  grid.innerHTML='';
+  MODES.forEach(m=>{
+    const chip=document.createElement('div');
+    chip.className='mode-chip'+(selectedModes.has(m.id)?' selected':'');
+    chip.innerHTML=`<span class="mode-em">${m.em}</span><div><div class="mode-name">${m.name}</div><div class="mode-desc">${m.desc}</div></div>`;
+    chip.onclick=()=>{
+      if(selectedModes.has(m.id)){if(selectedModes.size>1){selectedModes.delete(m.id);chip.classList.remove('selected');}else toast('ℹ️','Mindestens einen Modus!');}
+      else{selectedModes.add(m.id);chip.classList.add('selected');}
+      updateModeBtn();
+    };
+    grid.appendChild(chip);
+  });
+  updateModeBtn();
+}
+function updateModeBtn(){
+  const btn=document.getElementById('btn-start');
+  if(btn) btn.disabled=selectedModes.size===0;
+  const sum=document.getElementById('mode-summary');
+  if(sum&&selectedModes.size>1){
+    const names=[...selectedModes].map(id=>MODES.find(m=>m.id===id)?.name).filter(Boolean);
+    sum.textContent=`Modi werden gemischt: ${names.join(' · ')}`;
+  } else if(sum) sum.textContent='';
+}
+
+// ════════════════════════════════════════
+//   SAVE / LOAD
+// ════════════════════════════════════════
+function saveProgress(){
+  const data={vocabStats,savedAt:new Date().toISOString()};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download='vokabel_fortschritt.json';a.click();URL.revokeObjectURL(url);
+  toast('💾','Fortschritt gespeichert!');
+}
+function loadProgress(ev){
+  const f=ev.target.files[0];if(!f)return;
+  const reader=new FileReader();
+  reader.onload=e=>{try{const data=JSON.parse(e.target.result);if(data.vocabStats){vocabStats=data.vocabStats;toast('✅','Fortschritt geladen!');}}catch(err){toast('❌','Ungültige Datei.');}};
+  reader.readAsText(f);ev.target.value='';
+}
+
+// ════════════════════════════════════════
+//   SESSION
+// ════════════════════════════════════════
+function vocabKey(lang,sheet,front){return lang+'|||'+sheet+'|||'+front;}
+function getStats(key){return vocabStats[key]||{correct:0,wrong:0,seen:false};}
+function successRate(key){const s=getStats(key);const t=s.correct+s.wrong;return t===0?-1:s.correct/t;}
+
+function buildQueue(){
+  let pool=[];
+  selectedSheets.forEach(sKey=>{
+    const[lang,sheetName]=sKey.split('|||');
+    if(files[lang]&&files[lang][sheetName]){
+      files[lang][sheetName].forEach(v=>{pool.push({...v,lang,sheet:sheetName,key:vocabKey(lang,sheetName,v.front)});});
+    }
+  });
+  if(sessionType==='weak'){
+    pool.sort((a,b)=>{const ra=successRate(a.key),rb=successRate(b.key);if(ra===-1&&rb===-1)return Math.random()-.5;if(ra===-1)return -1;if(rb===-1)return 1;return ra-rb;});
+    pool=pool.slice(0,Math.min(40,pool.length));
+  } else shuffle(pool);
+  return pool;
+}
+
+function buildAndStart(){
+  const queue=buildQueue();
+  if(queue.length===0){toast('⚠️','Keine Vokabeln!');return;}
+  session={type:sessionType,queue,idx:0,correct:0,wrong:0,streak:0,bestStreak:0,answered:false,currentModeId:null,hmGuessed:[],hmWrong:0,hmWord:'',scrAns:[],scrSource:[]};
+  showScreen('learn-screen');
+  document.getElementById('learn-screen').classList.add('active');
+  const modeLabel=sessionType==='weak'?'🔥 Schwächen-Training':'🎯 Freies Lernen';
+  document.getElementById('session-mode-label').className=sessionType==='weak'?'weak-label':'mode-label';
+  document.getElementById('session-mode-label').textContent=modeLabel;
+  const labels=[];selectedSheets.forEach(k=>{const[lang,sheet]=k.split('|||');labels.push(`${lang} › ${sheet}`);});
+  document.getElementById('session-sheet-label').textContent=labels.join(' · ');
+  showQuestion();
+}
+
+// ════════════════════════════════════════
+//   QUESTION FLOW
+// ════════════════════════════════════════
+const MASCOT_MSGS_OK=['Super gemacht! 🌟','Weiter so! 💪','Perfekt! ✨','Stark! 🔥','Ausgezeichnet! 🎯'];
+const MASCOT_MSGS_BAD=['Nicht schlimm! 🦉','Übung macht den Meister! 📚','Merke dir das! 🧠','Weiter lernen! 💡'];
+const MASCOT_MSGS_NEW=['Los geht\'s! 💪','Lies die Vokabel 🦉','Du schaffst das! ⭐','Konzentration! 🎯'];
+
+function pickMode(){const pool=[...selectedModes];return pool[Math.floor(Math.random()*pool.length)];}
+
+function showQuestion(){
+  if(session.idx>=session.queue.length){showEndScreen();return;}
+  session.answered=false;
+  const v=session.queue[session.idx];
+  session.currentModeId=pickMode();
+  const pct=(session.idx/session.queue.length*100).toFixed(0);
+  document.getElementById('prog-fill').style.width=pct+'%';
+  document.getElementById('stat-correct').textContent=session.correct;
+  document.getElementById('stat-wrong').textContent=session.wrong;
+  document.getElementById('stat-streak').textContent=session.streak;
+  document.getElementById('stat-remain').textContent=session.queue.length-session.idx;
+  const key=v.key;const st=getStats(key);const total=st.correct+st.wrong;
+  let badge='';
+  if(!st.seen||total===0){badge=`<span class="know-badge new">🆕 Neu</span>`;}
+  else{const rate=st.correct/total;if(rate>=.75)badge=`<span class="know-badge good">✅ ${Math.round(rate*100)}%</span>`;else if(rate>=.4)badge=`<span class="know-badge medium">⚡ ${Math.round(rate*100)}%</span>`;else badge=`<span class="know-badge weak">⚠️ ${Math.round(rate*100)}%</span>`;}
+  document.getElementById('know-badge-wrap').innerHTML=badge;
+  const mode=MODES.find(m=>m.id===session.currentModeId);
+  document.getElementById('q-label').innerHTML=`⚡ ${session.idx+1}/${session.queue.length} &nbsp;|&nbsp; <span style="color:var(--accent3)">${mode.em} ${mode.name}</span>`;
+  document.getElementById('feedback').className='feedback';
+  document.getElementById('btn-next').className='btn-next';
+  document.getElementById('btn-skip').style.display='inline-block';
+  buildQuestion(v,session.currentModeId);
+  setMascot(pick(MASCOT_MSGS_NEW));
+}
+
+function buildQuestion(v,modeId){
+  document.getElementById('q-word').textContent='';document.getElementById('q-hint').textContent='';document.getElementById('q-note').textContent='';
+  const area=document.getElementById('q-input-area');area.innerHTML='';
+  switch(modeId){case'sc':buildSC(v,area);break;case'type':buildType(v,area);break;case'tf':buildTF(v,area);break;case'scr':buildScramble(v,area);break;case'hm':buildHangman(v,area);break;case'cloze':buildCloze(v,area);break;}
+}
+
+function buildSC(v,area){
+  const dir=Math.random()<.5?'f2b':'b2f';
+  const question=dir==='f2b'?v.front:v.back;const answer=dir==='f2b'?v.back:v.front;
+  document.getElementById('q-word').textContent=question;
+  if(v.note&&dir==='f2b')document.getElementById('q-note').textContent=v.note;
+  document.getElementById('q-hint').textContent=dir==='f2b'?'→ Welche Übersetzung ist richtig?':'→ Was ist das Originalwort?';
+  const distractors=getDistractors(answer,dir,v.key,3);
+  const options=shuffle([answer,...distractors]);
+  const grid=document.createElement('div');grid.className='sc-grid';
+  const letters=['A','B','C','D'];
+  options.forEach((opt,i)=>{
+    const btn=document.createElement('button');btn.className='sc-btn';btn.innerHTML=`<span class="sc-letter">${letters[i]}</span>${esc(opt)}`;
+    btn.onclick=()=>{if(session.answered)return;session.answered=true;grid.querySelectorAll('.sc-btn').forEach(b=>b.disabled=true);if(normalize(opt)===normalize(answer)){btn.classList.add('ok');onCorrect(v);}else{btn.classList.add('bad');grid.querySelectorAll('.sc-btn').forEach(b=>{if(normalize(b.textContent.slice(1))===normalize(answer))b.classList.add('reveal');});onWrong(v,answer);}};
+    grid.appendChild(btn);
+  });
+  area.appendChild(grid);
+}
+
+function getDistractors(correct,dir,selfKey,n){
+  const pool=[];
+  Object.entries(files).forEach(([lang,sheets])=>Object.values(sheets).forEach(vocab=>vocab.forEach(v2=>{const val=dir==='f2b'?v2.back:v2.front;if(normalize(val)!==normalize(correct))pool.push(val);})));
+  shuffle(pool);return pool.slice(0,n);
+}
+
+function buildType(v,area){
+  document.getElementById('q-word').textContent=v.front;document.getElementById('q-hint').textContent='→ Gib die Übersetzung ein:';
+  if(v.note)document.getElementById('q-note').textContent=v.note;
+  const row=document.createElement('div');row.className='inp-row';
+  const inp=document.createElement('input');inp.className='v-inp';inp.type='text';inp.placeholder='Übersetzung...';inp.autocomplete='off';inp.autocorrect='off';inp.autocapitalize='off';inp.spellcheck=false;
+  const btn=document.createElement('button');btn.className='btn-check';btn.textContent='✓ Prüfen';
+  const check=()=>{if(session.answered)return;session.answered=true;inp.disabled=true;btn.disabled=true;if(acceptsAnswer(inp.value,v.back)){inp.classList.add('ok');onCorrect(v);}else{inp.classList.add('bad');onWrong(v,v.back);}};
+  btn.onclick=check;inp.onkeydown=e=>{if(e.key==='Enter')check();};
+  row.appendChild(inp);row.appendChild(btn);area.appendChild(row);setTimeout(()=>inp.focus(),80);
+}
+
+function buildTF(v,area){
+  const showCorrect=Math.random()<.5;let shownBack=showCorrect?v.back:(getDistractors(v.back,'f2b',v.key,10)[0]||v.back);
+  document.getElementById('q-word').textContent=v.front;document.getElementById('q-hint').textContent=`→ Bedeutet das: „${shownBack}"?`;
+  const row=document.createElement('div');row.className='tf-row';
+  ['✅ Richtig','❌ Falsch'].forEach((label,i)=>{const btn=document.createElement('button');btn.className='tf-btn';btn.textContent=label;btn.onclick=()=>{if(session.answered)return;session.answered=true;row.querySelectorAll('.tf-btn').forEach(b=>b.disabled=true);const userSaysTrue=i===0,isCorrect=userSaysTrue===showCorrect;btn.classList.add(isCorrect?'ok':'bad');if(isCorrect)onCorrect(v);else onWrong(v,`Richtig: „${v.back}"`);};row.appendChild(btn);});
+  area.appendChild(row);
+}
+
+function buildScramble(v,area){
+  document.getElementById('q-word').textContent=v.front;document.getElementById('q-hint').textContent='→ Sortiere die Buchstaben:';
+  const word=v.back;const letters=shuffle(word.split(''));session.scrAns=[];session.scrSource=[...letters];
+  const wrap=document.createElement('div');wrap.className='scramble-wrap';
+  const ansDiv=document.createElement('div');ansDiv.className='tile-answer';ansDiv.id='scr-ans';
+  const srcDiv=document.createElement('div');srcDiv.className='tile-source';srcDiv.id='scr-src';
+  letters.forEach((ch,i)=>{const tile=document.createElement('div');tile.className='tile';tile.textContent=ch;tile.dataset.idx=i;tile.onclick=()=>{if(tile.classList.contains('used'))return;tile.classList.add('used');session.scrAns.push({ch,idx:i});renderAnsTiles(ansDiv,srcDiv,word);};srcDiv.appendChild(tile);});
+  const btnCheck=document.createElement('button');btnCheck.className='btn-check';btnCheck.textContent='✓ Prüfen';btnCheck.style.marginTop='10px';btnCheck.style.width='100%';
+  btnCheck.onclick=()=>{if(session.answered)return;const ans=session.scrAns.map(x=>x.ch).join('');session.answered=true;btnCheck.disabled=true;if(acceptsAnswer(ans,word))onCorrect(v);else onWrong(v,word);};
+  wrap.appendChild(srcDiv);wrap.appendChild(ansDiv);wrap.appendChild(btnCheck);area.appendChild(wrap);
+}
+function renderAnsTiles(ansDiv,srcDiv,word){
+  ansDiv.innerHTML='';
+  session.scrAns.forEach((item,pos)=>{const t=document.createElement('div');t.className='ans-tile';t.textContent=item.ch;t.onclick=()=>{session.scrAns.splice(pos,1);const srcTile=srcDiv.querySelector(`.tile[data-idx="${item.idx}"]`);if(srcTile)srcTile.classList.remove('used');renderAnsTiles(ansDiv,srcDiv,word);};ansDiv.appendChild(t);});
+}
+
+function buildHangman(v,area){
+  document.getElementById('q-word').textContent=v.front;document.getElementById('q-hint').textContent='→ Errate die Übersetzung:';
+  const word=v.back.toLowerCase();session.hmWord=word;session.hmGuessed=[];session.hmWrong=0;
+  const wrap=document.createElement('div');wrap.className='hm-wrap';
+  const svgWrap=document.createElement('div');svgWrap.className='hm-svg-wrap';svgWrap.id='hm-svg-wrap';svgWrap.innerHTML=hangmanSVG(0);
+  const right=document.createElement('div');right.style.flex='1';
+  const wordDiv=document.createElement('div');wordDiv.className='hm-word';wordDiv.id='hm-word-display';renderHMWord(wordDiv,word,[]);
+  const kbDiv=document.createElement('div');kbDiv.className='hm-keyboard';kbDiv.id='hm-kb';
+  'abcdefghijklmnopqrstuvwxyz'.split('').forEach(ch=>{const k=document.createElement('button');k.className='hm-key';k.textContent=ch;k.id='hm-k-'+ch;k.onclick=()=>hmGuess(ch,word,svgWrap,wordDiv,kbDiv,v);kbDiv.appendChild(k);});
+  right.appendChild(wordDiv);right.appendChild(kbDiv);wrap.appendChild(svgWrap);wrap.appendChild(right);area.appendChild(wrap);
+}
+function renderHMWord(el,word,guessed){el.innerHTML='';word.split('').forEach(ch=>{const l=document.createElement('div');l.className=ch===' '?'hm-letter space':'hm-letter';l.textContent=(ch===' '||guessed.includes(ch))?ch:'';el.appendChild(l);});}
+function hmGuess(ch,word,svgWrap,wordDiv,kbDiv,v){
+  if(session.answered)return;if(session.hmGuessed.includes(ch))return;session.hmGuessed.push(ch);
+  const kBtn=document.getElementById('hm-k-'+ch);
+  if(word.includes(ch)){if(kBtn){kBtn.classList.add('hit');kBtn.disabled=true;}renderHMWord(wordDiv,word,session.hmGuessed);const allRevealed=word.split('').every(c=>c===' '||session.hmGuessed.includes(c));if(allRevealed){session.answered=true;kbDiv.querySelectorAll('.hm-key').forEach(k=>k.disabled=true);onCorrect(v);}}
+  else{if(kBtn){kBtn.classList.add('miss');kBtn.disabled=true;}session.hmWrong++;svgWrap.innerHTML=hangmanSVG(session.hmWrong);if(session.hmWrong>=6){session.answered=true;kbDiv.querySelectorAll('.hm-key').forEach(k=>k.disabled=true);renderHMWord(wordDiv,word,word.split(''));onWrong(v,v.back);}}
+}
+function hangmanSVG(n){
+  const parts=[`<line x1="60" y1="20" x2="60" y2="40" stroke="var(--red)" stroke-width="2.5" stroke-linecap="round"/>`,`<circle cx="60" cy="48" r="8" stroke="var(--red)" stroke-width="2.5" fill="none"/>`,`<line x1="60" y1="56" x2="60" y2="80" stroke="var(--red)" stroke-width="2.5" stroke-linecap="round"/>`,`<line x1="60" y1="62" x2="45" y2="72" stroke="var(--red)" stroke-width="2.5" stroke-linecap="round"/>`,`<line x1="60" y1="62" x2="75" y2="72" stroke="var(--red)" stroke-width="2.5" stroke-linecap="round"/>`,`<line x1="60" y1="80" x2="45" y2="95" stroke="var(--red)" stroke-width="2.5" stroke-linecap="round"/>`,`<line x1="60" y1="80" x2="75" y2="95" stroke="var(--red)" stroke-width="2.5" stroke-linecap="round"/>`,];
+  return `<svg width="100" height="110" viewBox="0 0 100 110"><line x1="10" y1="105" x2="90" y2="105" stroke="var(--border2)" stroke-width="2"/><line x1="30" y1="105" x2="30" y2="10" stroke="var(--border2)" stroke-width="2"/><line x1="30" y1="10" x2="60" y2="10" stroke="var(--border2)" stroke-width="2"/><line x1="60" y1="10" x2="60" y2="20" stroke="var(--border2)" stroke-width="2"/>${parts.slice(0,n).join('')}</svg>`;
+}
+
+function buildCloze(v,area){
+  const words=v.back.split(' ');if(words.length<2){buildType(v,area);return;}
+  const gapIdx=Math.floor(Math.random()*words.length);const gapWord=words[gapIdx];
+  document.getElementById('q-word').textContent=v.front;document.getElementById('q-hint').textContent='→ Ergänze das fehlende Wort:';
+  const box=document.createElement('div');box.className='cloze-box';
+  words.forEach((w,i)=>{if(i>0)box.appendChild(document.createTextNode(' '));if(i===gapIdx){const inp=document.createElement('input');inp.className='cloze-inp';inp.type='text';inp.placeholder='?';inp.style.width=Math.max(60,gapWord.length*14)+'px';inp.id='cloze-inp';inp.autocomplete='off';inp.autocorrect='off';inp.autocapitalize='off';inp.spellcheck=false;box.appendChild(inp);}else box.appendChild(document.createTextNode(w));});
+  const btn=document.createElement('button');btn.className='btn-check';btn.textContent='✓ Prüfen';btn.style.marginTop='10px';btn.style.display='block';
+  const check=()=>{if(session.answered)return;const inp=document.getElementById('cloze-inp');session.answered=true;inp.disabled=true;btn.disabled=true;if(acceptsAnswer(inp.value,gapWord)){inp.classList.add('ok');onCorrect(v);}else{inp.classList.add('bad');onWrong(v,v.back);}};
+  btn.onclick=check;const inp2=document.getElementById('cloze-inp');if(inp2)inp2.onkeydown=e=>{if(e.key==='Enter')check();};
+  area.appendChild(box);area.appendChild(btn);setTimeout(()=>{const i=document.getElementById('cloze-inp');if(i)i.focus();},80);
+}
+
+function acceptsAnswer(input,correct){const a=normalize(input),b=normalize(correct);if(a===b)return true;return b.split(/[,;\/]/).map(x=>x.trim()).some(alt=>a===alt);}
+
+function onCorrect(v){
+  const key=v.key;if(!vocabStats[key])vocabStats[key]={correct:0,wrong:0,seen:true};vocabStats[key].correct++;vocabStats[key].seen=true;
+  session.correct++;session.streak++;if(session.streak>session.bestStreak)session.bestStreak=session.streak;
+  const fb=document.getElementById('feedback');fb.innerHTML='✅ Richtig!';fb.className='feedback ok on';
+  document.getElementById('btn-next').className='btn-next on';document.getElementById('btn-skip').style.display='none';
+  document.getElementById('stat-streak').textContent=session.streak;setMascot(pick(MASCOT_MSGS_OK));updateStatPills();
+}
+function onWrong(v,correctAnswer){
+  const key=v.key;if(!vocabStats[key])vocabStats[key]={correct:0,wrong:0,seen:true};vocabStats[key].wrong++;vocabStats[key].seen=true;
+  session.wrong++;session.streak=0;
+  const fb=document.getElementById('feedback');fb.innerHTML=`❌ Falsch! Richtige Antwort: <strong style="color:var(--green)">${esc(correctAnswer)}</strong>`;fb.className='feedback bad on';
+  document.getElementById('btn-next').className='btn-next on';document.getElementById('btn-skip').style.display='none';
+  document.getElementById('stat-streak').textContent=0;setMascot(pick(MASCOT_MSGS_BAD));updateStatPills();
+}
+function skipQuestion(){if(session.answered)return;session.answered=true;session.streak=0;const v=session.queue[session.idx];const fb=document.getElementById('feedback');fb.innerHTML=`⏭ Übersprungen. Richtig: <strong style="color:var(--cyan)">${esc(v.back)}</strong>`;fb.className='feedback bad on';document.getElementById('btn-next').className='btn-next on';document.getElementById('btn-skip').style.display='none';}
+function nextQuestion(){session.idx++;showQuestion();}
+function updateStatPills(){document.getElementById('stat-correct').textContent=session.correct;document.getElementById('stat-wrong').textContent=session.wrong;document.getElementById('stat-streak').textContent=session.streak;document.getElementById('stat-remain').textContent=session.queue.length-session.idx;}
+
+function showEndScreen(){
+  document.getElementById('learn-screen').classList.remove('active');document.getElementById('end-screen').classList.add('active');
+  const total=session.correct+session.wrong;const pct=total>0?Math.round(session.correct/total*100):0;
+  document.getElementById('end-title').textContent=pct>=80?'Hervorragend! 🌟':pct>=50?'Gut gemacht! 💪':'Weiter üben! 📚';
+  document.getElementById('end-sub').innerHTML=`Du hast <strong>${session.queue.length}</strong> Vokabeln gelernt.<br>Erfolgsquote: <strong style="color:var(--green)">${pct}%</strong>`;
+  const stats=[{val:session.correct,lbl:'✅ Richtig'},{val:session.wrong,lbl:'❌ Falsch'},{val:pct+'%',lbl:'🎯 Quote'},{val:session.bestStreak,lbl:'🔥 Beste Serie'}];
+  const grid=document.getElementById('end-stats-grid');grid.innerHTML='';
+  stats.forEach(s=>{grid.innerHTML+=`<div class="end-stat"><div class="end-stat-val">${s.val}</div><div class="end-stat-lbl">${s.lbl}</div></div>`;});
+}
+function continueSession(){
+  if(!session){backToVocabSelection();return;}
+  const queue=buildQueue();session.queue=queue;session.idx=0;session.correct=0;session.wrong=0;session.streak=0;session.answered=false;
+  document.getElementById('end-screen').classList.remove('active');showScreen('learn-screen');document.getElementById('learn-screen').classList.add('active');showQuestion();
+}
+
+function setMascot(msg){document.getElementById('mascot-msg').innerHTML=msg;}
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function pick(a){return a[Math.floor(Math.random()*a.length)];}
+function normalize(s){return(s||'').toString().toLowerCase().trim().replace(/\s+/g,' ').replace(/[.,!?;:]/g,'');}
+function esc(s){return(s||'').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+let toastTimer;
+function toast(em,msg){const el=document.getElementById('toast');el.textContent=em+' '+msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2800);}
+
+const uploadCard=document.getElementById('upload-card');
+uploadCard.addEventListener('dragover',e=>{e.preventDefault();uploadCard.classList.add('drag');});
+uploadCard.addEventListener('dragleave',()=>uploadCard.classList.remove('drag'));
+uploadCard.addEventListener('drop',e=>{e.preventDefault();uploadCard.classList.remove('drag');const fileList=Array.from(e.dataTransfer.files).filter(f=>f.name.endsWith('.xlsx'));if(!fileList.length){toast('⚠️','Nur .xlsx Dateien!');return;}processFiles(fileList);});
+</script>
+</body>
+</html>
